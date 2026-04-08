@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Flappy Cat</title>
+<style>
+  body { margin: 0; overflow: hidden; background: #87CEEB; }
+  canvas { display: block; margin: 0 auto; background: #87CEEB; }
+  #scoreBoard {
+    position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+    font-family: Arial, sans-serif; font-size: 24px; color: #fff; text-shadow: 2px 2px #000;
+  }
+  #difficulty {
+    position: absolute; top: 50px; left: 50%; transform: translateX(-50%);
+    font-family: Arial, sans-serif; font-size: 18px; color: #fff; text-shadow: 1px 1px #000;
+  }
+</style>
+</head>
+<body>
+<div id="scoreBoard">Score: 0 | High Score: 0</div>
+<div id="difficulty">Difficulty: Easy</div>
+<canvas id="gameCanvas" width="400" height="600"></canvas>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// Sounds
+const flapSound = new Audio('https://www.soundjay.com/button/sounds/button-16.mp3');
+const hitSound = new Audio('https://www.soundjay.com/button/sounds/button-10.mp3');
+
+// Game variables
+let cat = { x: 80, y: 300, size: 40, gravity: 0.6, lift: -10, velocity: 0 };
+let pipes = [];
+let frame = 0;
+let score = 0;
+let highScore = 0;
+let difficulty = 'Easy';
+let pipeGap = 150;
+let pipeSpeed = 2;
+let gameOver = false;
+
+// Controls
+document.addEventListener('keydown', () => { if(!gameOver){ cat.velocity = cat.lift; flapSound.play(); }});
+document.addEventListener('touchstart', () => { if(!gameOver){ cat.velocity = cat.lift; flapSound.play(); }});
+
+// Create pipes
+function createPipe() {
+  let topHeight = Math.random() * (canvas.height - pipeGap - 100) + 50;
+  pipes.push({ x: canvas.width, top: topHeight, bottom: canvas.height - topHeight - pipeGap, passed: false });
+}
+
+// Collision detection
+function checkCollision(pipe) {
+  if(cat.x + cat.size > pipe.x && cat.x < pipe.x + 50){
+    if(cat.y < pipe.top || cat.y + cat.size > canvas.height - pipe.bottom){
+      hitSound.play();
+      gameOver = true;
+    }
+  }
+  if(cat.y + cat.size > canvas.height){ gameOver = true; hitSound.play(); }
+  if(cat.y < 0){ cat.y = 0; cat.velocity = 0; }
+}
+
+// Update difficulty
+function updateDifficulty(){
+  if(score < 5){ difficulty = 'Easy'; pipeGap = 150; pipeSpeed = 2; }
+  else if(score < 15){ difficulty = 'Medium'; pipeGap = 130; pipeSpeed = 3; }
+  else { difficulty = 'Hard'; pipeGap = 110; pipeSpeed = 4; }
+  document.getElementById('difficulty').textContent = 'Difficulty: ' + difficulty;
+}
+
+// Draw cat as cartoon circle with ears
+function drawCat(){
+  // Body
+  ctx.fillStyle = '#FFAA33';
+  ctx.beginPath();
+  ctx.arc(cat.x + cat.size/2, cat.y + cat.size/2, cat.size/2, 0, Math.PI*2);
+  ctx.fill();
+  // Ears
+  ctx.beginPath();
+  ctx.moveTo(cat.x + 5, cat.y + 10);
+  ctx.lineTo(cat.x + 15, cat.y - 10);
+  ctx.lineTo(cat.x + 25, cat.y + 10);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(cat.x + 25, cat.y + 10);
+  ctx.lineTo(cat.x + 35, cat.y - 10);
+  ctx.lineTo(cat.x + 45, cat.y + 10);
+  ctx.fill();
+}
+
+// Main game loop
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  // Cat physics
+  cat.velocity += cat.gravity;
+  cat.y += cat.velocity;
+  drawCat();
+
+  // Pipes
+  if(frame % 90 === 0){ createPipe(); }
+  pipes.forEach((pipe, i) => {
+    pipe.x -= pipeSpeed;
+
+    // Draw pipes (blue rectangles)
+    ctx.fillStyle = '#00BFFF';
+    ctx.fillRect(pipe.x, 0, 50, pipe.top);
+    ctx.fillRect(pipe.x, canvas.height - pipe.bottom, 50, pipe.bottom);
+
+    checkCollision(pipe);
+
+    // Score
+    if(!pipe.passed && pipe.x + 50 < cat.x){
+      score++;
+      pipe.passed = true;
+      if(score > highScore) highScore = score;
+    }
+
+    // Remove off-screen pipes
+    if(pipe.x + 50 < 0){ pipes.splice(i, 1); }
+  });
+
+  // Draw score
+  document.getElementById('scoreBoard').textContent = `Score: ${score} | High Score: ${highScore}`;
+
+  updateDifficulty();
+
+  frame++;
+  if(!gameOver){
+    requestAnimationFrame(draw);
+  } else {
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle = '#fff';
+    ctx.font = '36px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText('Game Over', canvas.width/2, canvas.height/2 - 20);
+    ctx.font = '24px Arial';
+    ctx.fillText('Tap or Press any key to Restart', canvas.width/2, canvas.height/2 + 20);
+    document.addEventListener('keydown', restartGame, {once:true});
+    document.addEventListener('touchstart', restartGame, {once:true});
+  }
+}
+
+// Restart function
+function restartGame(){
+  cat.y = 300; cat.velocity = 0;
+  pipes = []; score = 0; frame = 0; gameOver = false;
+  draw();
+}
+
+// Start game
+draw();
+</script>
+</body>
+</html>
